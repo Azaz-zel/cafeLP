@@ -8,12 +8,12 @@ import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
+import { AdminAuthService, FAIL_LIMIT, SESSION_MS } from '../src/admin/admin-auth.js';
 import { AppConfig } from '../src/config.js';
 import { VisitsService } from '../src/visits/visits.service.js';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const PASSWORD = 'rahasia-uji';
-const basic = (pw: string) => `Basic ${Buffer.from(`admin:${pw}`).toString('base64')}`;
 const EVIL_NAME = '</script><b>"Kopi"</b>';
 
 describe('app (e2e)', () => {
@@ -181,23 +181,66 @@ describe('app (e2e)', () => {
   });
 
   describe('admin', () => {
-    it('asks for a password', async () => {
-      const res = await http().get('/admin').expect(401);
-      expect(res.headers['www-authenticate']).toMatch(/^Basic/);
+    const post = (path: string, client: string, password?: string) =>
+      http().post(`/admin/${path}`).type('form').set('cf-connecting-ip', client).send(password === undefined ? {} : { password });
+    const login = async (client: string) => (await post('masuk', client, PASSWORD).expect(303)).headers['set-cookie'][0].split(';')[0];
+
+    it('sends visitors without a session to its own login page', async () => {
+      for (const path of ['/admin', '/admin/admin.js']) {
+        const res = await http().get(path).set('cookie', 'cl_admin=palsu').expect(303);
+        expect(res.headers.location).toBe('/admin/masuk');
+        expect(res.headers['www-authenticate']).toBeUndefined();
+      }
+      // The old browser prompt is no longer a way in.
+      await http().get('/admin').set('authorization', `Basic ${Buffer.from(`admin:${PASSWORD}`).toString('base64')}`).expect(303);
+      const page = await http().get('/admin/masuk').expect(200);
+      expect(page.headers['cache-control']).toBe('no-store');
+      // Browsers would otherwise post the form with `Origin: null` and be refused.
+      expect(page.headers['referrer-policy']).toBe('same-origin');
+      // Only a public demo's photo, never a prospect's.
+      expect(page.text).toContain('src="/media/kopi-senja/');
     });
 
-    it('rejects a wrong password', async () => {
-      await http().get('/admin').set('authorization', basic('salah')).expect(401);
-      await http().get('/admin/admin.js').set('authorization', basic('salah')).expect(401);
-    });
-
-    it('lists cafes, escapes their names, and marks the browser as the owner', async () => {
-      const res = await http().get('/admin').set('authorization', basic(PASSWORD)).expect(200);
+    it('logs in, lists cafes with escaped names, marks the browser as the owner, and logs out', async () => {
+      const set = (await post('masuk', 'masuk', PASSWORD).expect(303)).headers['set-cookie'][0];
+      expect(set).toMatch(/^cl_admin=[\w-]{43}; .*Path=\/admin; .*HttpOnly; Secure; SameSite=Lax$/);
+      const cookie = set.split(';')[0];
+      const res = await http().get('/admin').set('cookie', cookie).expect(200);
       expect(res.text).toContain('Kopi Senja');
       expect(res.text).toContain('Data tidak valid');
       expect(res.text).not.toContain('<b>"Kopi"</b>');
       expect(res.headers['cache-control']).toBe('no-store');
       expect(res.headers['set-cookie']?.[0]).toMatch(/^cl_owner=1;.*HttpOnly/);
+      expect(res.headers['referrer-policy']).toBe('same-origin');
+      await http().get('/admin/masuk').set('cookie', cookie).expect(303).expect('location', '/admin');
+
+      await post('keluar', 'masuk').set('cookie', cookie).expect(303).expect('location', '/admin/masuk');
+      await http().get('/admin').set('cookie', cookie).expect(303);
+    });
+
+    it('explains a missing and a wrong password, and locks a client out after ten', async () => {
+      expect((await post('masuk', 'kosong').expect(400)).text).toContain('Isi password dulu.');
+      for (let i = 0; i < FAIL_LIMIT; i++) expect((await post('masuk', 'penebak', 'salah').expect(401)).text).toContain('Password salah.');
+      await post('masuk', 'penebak', PASSWORD).expect(429);
+      await login('orang-lain');
+    });
+
+    it('refuses posts from another site', async () => {
+      await post('masuk', 'lintas', PASSWORD).set('origin', 'https://evil.example').expect(403);
+      const cookie = await login('lintas');
+      await post('keluar', 'lintas').set('cookie', cookie).set('origin', 'https://evil.example').expect(403);
+      await http().get('/admin').set('cookie', cookie).expect(200);
+    });
+
+    it('ends sessions after seven days and when the password changes', () => {
+      const auth = app.get(AdminAuthService);
+      const now = Date.now();
+      const { token } = auth.login('waktu', PASSWORD, now) as { token: string };
+      expect(auth.valid(token, now + SESSION_MS - 1)).toBe(true);
+      expect(auth.valid(token, now + SESSION_MS)).toBe(false);
+      const changed = new AdminAuthService({ dataDir: join(tmp, 'data'), adminPassword: 'lain-sama-sekali' } as AppConfig);
+      expect(changed.valid(token, now)).toBe(false);
+      changed.onModuleDestroy();
     });
   });
 

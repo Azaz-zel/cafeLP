@@ -71,6 +71,7 @@ export function renderAdmin(rows: AdminRow[]): string {
   h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
   p { margin: 0; color: var(--muted); }
   .note { font-size: 13px; }
+  .side { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
   .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
   table { width: 100%; min-width: 720px; border-collapse: collapse; text-align: left; }
   th { padding: 12px 16px; font-size: 13px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -87,7 +88,7 @@ export function renderAdmin(rows: AdminRow[]): string {
   details { margin-top: 6px; font-size: 13px; color: #B42318; }
   summary { cursor: pointer; }
   .action { text-align: right; }
-  .copy { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #D9D4CC; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
+  .copy { height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid #D9D4CC; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
   .copy:active { transform: scale(0.97); }
   :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .empty { padding: 40px 24px; border: 1px dashed #D9D4CC; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
@@ -103,7 +104,10 @@ export function renderAdmin(rows: AdminRow[]): string {
       <h1>Demo cafe</h1>
       <p>${rows.length} demo · ${opened} sudah dibuka</p>
     </div>
-    <p class="note">Kunjunganmu dari browser ini tidak dihitung.</p>
+    <div class="side">
+      <p class="note">Kunjunganmu dari browser ini tidak dihitung.</p>
+      <form method="post" action="/admin/keluar"><button type="submit" class="copy">Keluar</button></form>
+    </div>
   </header>
   ${body}
 </main>

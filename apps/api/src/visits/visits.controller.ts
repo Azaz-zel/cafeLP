@@ -24,8 +24,8 @@ export const OWNER_COOKIE = 'cl_owner';
 export const isOwner = (req: Request) =>
   new RegExp(`(?:^|;\\s*)${OWNER_COOKIE}=1(?:;|$)`).test(req.headers.cookie ?? '');
 
-// Browsers send Origin on POST; a mismatch means another site is posting visits.
-const isCrossSite = (req: Request) => {
+// Browsers send Origin on POST; a mismatch means another site is posting.
+export const isCrossSite = (req: Request) => {
   const origin = req.headers.origin;
   if (!origin) return false;
   try {
