@@ -6,11 +6,11 @@ import { AppConfig, CONFIG } from '../config.js';
 import { requestOrigin } from '../pages/page.controller.js';
 import { OWNER_COOKIE } from '../visits/visits.controller.js';
 import { VisitsService } from '../visits/visits.service.js';
+import { AdminGuard, FORM_PAGE } from './admin-auth.js';
 import { ADMIN_JS, AdminRow, renderAdmin } from './admin.view.js';
-import { BasicAuthGuard } from './basic-auth.guard.js';
 
 @Controller('admin')
-@UseGuards(BasicAuthGuard)
+@UseGuards(AdminGuard)
 @Throttle({ default: { limit: 30, ttl: 60_000 } })
 export class AdminController {
   constructor(
@@ -37,7 +37,7 @@ export class AdminController {
 
     res
       .cookie(OWNER_COOKIE, '1', { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 365 * 24 * 3600 * 1000 })
-      .set('Cache-Control', 'no-store')
+      .set(FORM_PAGE)
       .type('html')
       .send(renderAdmin(rows));
   }

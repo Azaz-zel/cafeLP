@@ -1,7 +1,9 @@
 import { DynamicModule, Injectable, Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AdminAuthService } from './admin/admin-auth.js';
 import { AdminController } from './admin/admin.controller.js';
+import { LoginController } from './admin/login.controller.js';
 import { AppConfig, CONFIG } from './config.js';
 import { PageController } from './pages/page.controller.js';
 import { VisitsController } from './visits/visits.controller.js';
@@ -23,11 +25,12 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }])],
       // Order matters: /admin must match before the catch-all /:slug.
-      controllers: [AdminController, VisitsController, PageController],
+      controllers: [LoginController, AdminController, VisitsController, PageController],
       providers: [
         { provide: CONFIG, useValue: config },
         { provide: APP_GUARD, useClass: ClientIpThrottlerGuard },
         VisitsService,
+        AdminAuthService,
       ],
     };
   }

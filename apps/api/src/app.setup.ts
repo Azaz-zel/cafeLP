@@ -16,6 +16,8 @@ export function configureApp(app: NestExpressApplication, config: AppConfig) {
     }),
   );
   app.useBodyParser('json', { limit: '2kb' });
+  // The admin login is a plain HTML form.
+  app.useBodyParser('urlencoded', { limit: '2kb', extended: false });
   app.useStaticAssets(join(config.webDist, 'assets'), {
     prefix: '/assets',
     index: false,

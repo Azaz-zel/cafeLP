@@ -36,7 +36,7 @@ Mockup: Claude Design canvas "Cafe Landing Template".
 - Semua teks cafe di-escape di HTML; JSON di `<script>` di-escape agar tidak bisa menutup tag.
 - Link di `cafe.json` wajib `https://` (menolak `javascript:`).
 - Nama folder dan nama foto di-whitelist dengan regex sebelum menyentuh filesystem.
-- `/admin`: Basic Auth, perbandingan konstan-waktu, rate limit. Tanpa `ADMIN_PASSWORD` selalu ditolak.
+- `/admin`: login di `/admin/masuk`, sesi 7 hari (hash-nya di `data/admin.db`), perbandingan konstan-waktu, terkunci 15 menit setelah 10 kali salah. Tanpa `ADMIN_PASSWORD` selalu ditolak.
 - `POST /api/visits`: body maks 2 KB, skema ketat, cek Origin, rate limit per IP asli (`CF-Connecting-IP`).
 - Helmet (CSP `script-src 'self'`, nosniff, frame-options). Container read-only, user non-root, tanpa port publik.
 - Tidak menyimpan IP atau data pribadi pengunjung.
